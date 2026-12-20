@@ -153,6 +153,20 @@ describe('background source API access', () => {
 		expect(result).toMatchObject({ digits: 5, period: 30 });
 	});
 
+	it('defaults omitted digits to 5 for Steam Guard accounts', async () => {
+		const { digits: _omitted, ...steamWithoutDigits } = makeSecret({
+			id: 'steam-default-digits',
+			name: 'Steam',
+			account: 'steamuser',
+			type: 'STEAM',
+			period: 30,
+			algorithm: 'SHA1',
+		});
+		const fetchImpl = vi.fn(async () => jsonResponse([steamWithoutDigits]));
+		const accounts = await listTotpAccounts({ instanceOrigin: INSTANCE_ORIGIN, fetchImpl });
+		expect(accounts).toEqual([expect.objectContaining({ id: 'steam-default-digits', type: 'STEAM', digits: 5 })]);
+	});
+
 	it.each([
 		'http://untrusted.example',
 		'https://user:password@twofa.example',

@@ -76,17 +76,26 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 		// 检查缓存
 		getCachedResult(cacheKey) {
 			const cached = this.cache.get(cacheKey);
-			if (cached && cacheNow() - cached.timestamp < this.cacheTimeout) {
-				return cached.value;
+			if (cached) {
+				if (cacheNow() - cached.timestamp < this.cacheTimeout) {
+					return cached.value;
+				}
+				this.cache.delete(cacheKey);
 			}
 			return null;
 		}
 
 		// 设置缓存
 		setCachedResult(cacheKey, value) {
+			const now = cacheNow();
+			for (const [key, entry] of this.cache) {
+				if (now - entry.timestamp >= this.cacheTimeout) {
+					this.cache.delete(key);
+				}
+			}
 			this.cache.set(cacheKey, {
 				value,
-				timestamp: cacheNow(),
+				timestamp: now,
 			});
 		}
 
@@ -199,11 +208,17 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 			}
 		}
 
-		// 备用TOTP生成函数（纯JavaScript实现）
+		// 备用TOTP生成函数（纯JavaScript实现，仅支持SHA1）
 		generateTOTPFallback(secret, counter, options = {}) {
 			try {
 				const digits = options.digits || 6;
-				const algorithm = options.algorithm || 'SHA1';
+				const algorithm = String(options.algorithm || 'SHA1')
+					.toUpperCase()
+					.replace(/-/g, '');
+				if (algorithm !== 'SHA1') {
+					diagnostics.warn('Fallback TOTP only supports SHA1; refusing to compute mismatched algorithm:', algorithm);
+					return '-'.repeat(digits);
+				}
 
 				// 使用纯JavaScript的HMAC实现
 				const key = this.base32Decode(secret);
@@ -234,8 +249,8 @@ export function createOtpCalculator({ clock, crypto: cryptoProvider, cacheNow = 
 			const keyArray = new Uint8Array(blockSize);
 
 			if (keyBytes.length > blockSize) {
-				// 简化处理：直接截断
-				keyArray.set(keyBytes.slice(0, blockSize));
+				// RFC 2104: 超过块长度的密钥必须先做哈希，再右侧补零
+				keyArray.set(this.simpleSHA1(keyBytes));
 			} else {
 				keyArray.set(keyBytes);
 			}
@@ -445,7 +460,7 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 			accountGeneration: accounts.getAccountGeneration(record.id),
 			kind,
 			period,
-			digits: Number(record.digits) || 6,
+			digits: Number(record.digits) || (kind === 'STEAM' ? 5 : 6),
 			counter: kind === 'HOTP' ? (record.counter === undefined ? 0 : record.counter) : null,
 			namespace: kind === 'HOTP' ? record.hotpCounterNamespace || null : null,
 			window: kind === 'HOTP' ? null : windowFor(period),
@@ -757,6 +772,9 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 				cancel(request, 'account-changed');
 			}
 		}
+		if (changes.length > 0 || accounts.getState().blocked) {
+			calculator.clearCache();
+		}
 		notify(changes, change.reason || 'accounts-changed');
 		if (!demandedIds().length) {
 			if (timer !== null) {
@@ -904,6 +922,7 @@ export function createOtpEngine({ accounts, clock, calculator, timers = {}, diag
 		requests.clear();
 		committed.clear();
 		retries.clear();
+		calculator.clearCache();
 		listeners.clear();
 	}
 	return Object.freeze({

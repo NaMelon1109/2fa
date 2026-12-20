@@ -1407,7 +1407,6 @@
 	"Service name \"{0}\" must be at most 50 characters": "サービス名 \"{0}\" は 50 文字以下にする必要があります",
 	"Please enter the Base32 secret provided by your 2FA service": "2FA サービスから提供された Base32 シークレットキーを入力してください",
 	"Secret security notice: {message}": "シークレットキーの安全性に関する注意: {message}",
-	"Unsupported OTP type \"{0}\". Choose TOTP (time-based) or HOTP (counter-based).": "OTP の種類「{0}」には対応していません。TOTP (時刻ベース) または HOTP (カウンターベース) を選択してください。",
 	"Invalid OTP length ({0}). Only 6 or 8 digits are supported.": "OTP 長さ ({0}) が無効です。 6 桁または 8 桁のみがサポートされます。",
 	"Invalid TOTP period ({0} seconds). Use 30, 60, or 120 seconds.": "TOTP 期間 ({0} 秒) が無効です。 30、60、または 120 秒を使用します。",
 	"Unsupported hash algorithm \"{0}\". Choose SHA1, SHA256, or SHA512.": "サポートされていないハッシュ アルゴリズム \"{0}\"。 SHA1、SHA256、または SHA512 を選択します。",

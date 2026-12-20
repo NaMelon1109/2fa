@@ -765,6 +765,45 @@ describe('restore validation of account parameters', () => {
 		]);
 	});
 
+	it('flags non-30s period on STEAM backup entries and round-trips valid STEAM entries across all 4 formats', async () => {
+		const badPeriod = decodeBackupContent(
+			JSON.stringify({ secrets: [{ ...validSecret, id: 'steam-bad', name: 'Steam', type: 'STEAM', digits: 5, period: 60 }] }),
+			'json',
+			{ strict: true },
+		);
+		expect(badPeriod.unsupportedSecrets).toEqual([
+			{ entry: 1, name: 'Steam', errors: ['Steam 验证码的刷新周期固定为30秒'] },
+		]);
+
+		const steamSecret = {
+			id: 'steam-1',
+			name: 'Steam',
+			account: 'steamuser',
+			secret: 'OJZ2BP7STWSLUMPI23Q5AYZEKZB5OAFU',
+			type: 'STEAM',
+			digits: 5,
+			period: 30,
+			algorithm: 'SHA1',
+			counter: 0,
+		};
+		for (const format of ['json', 'csv', 'txt', 'html']) {
+			const encoded = await encodeBackupContent([steamSecret], { format, includeQRCodes: false });
+			const decoded = decodeBackupContent(encoded.content, format, { strict: true });
+			expect(decoded.skippedInvalidCount).toBe(0);
+			expect(decoded.unsupportedSecrets).toBeUndefined();
+			expect(decoded.secrets).toHaveLength(1);
+			expect(decoded.secrets[0]).toMatchObject({
+				name: 'Steam',
+				account: 'steamuser',
+				secret: 'OJZ2BP7STWSLUMPI23Q5AYZEKZB5OAFU',
+				type: 'STEAM',
+				digits: 5,
+				period: 30,
+				algorithm: 'SHA1',
+			});
+		}
+	});
+
 	it('skips structurally broken entries and keeps unsupported ones in the same backup', () => {
 		// Passes the Base32 check (8 characters) but has a single non-padding character.
 		const content = JSON.stringify({
@@ -865,7 +904,7 @@ describe('restore validation of account parameters', () => {
 			'otpauth://totp/GitHub:user@example.com?secret=JBSWY3DPEHPK3PXP&issuer=GitHub',
 			'otpauth://totp/Seven?secret=JBSWY3DPEHPK3PXP&digits=7',
 			'otpauth://totp/Md5?secret=JBSWY3DPEHPK3PXP&algorithm=MD5',
-			'otpauth://steam/Steam?secret=JBSWY3DPEHPK3PXP',
+			'otpauth://custom/Custom?secret=JBSWY3DPEHPK3PXP',
 		].join('\n');
 		const decodedTxt = decodeBackupContent(txt, 'txt', { strict: true });
 
@@ -873,7 +912,7 @@ describe('restore validation of account parameters', () => {
 		expect(decodedTxt.secrets.slice(1).map(({ type, digits, algorithm }) => ({ type, digits, algorithm }))).toEqual([
 			{ type: 'TOTP', digits: 7, algorithm: 'SHA1' },
 			{ type: 'TOTP', digits: 6, algorithm: 'MD5' },
-			{ type: 'STEAM', digits: 6, algorithm: 'SHA1' },
+			{ type: 'CUSTOM', digits: 6, algorithm: 'SHA1' },
 		]);
 		expect(decodedTxt.skippedInvalidCount).toBe(0);
 		expect(decodedTxt.unsupportedSecrets.map(({ entry }) => entry)).toEqual([2, 3, 4]);

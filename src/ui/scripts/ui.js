@@ -372,6 +372,10 @@ export function getUICode() {
       switch (selectedType) {
         case 'HOTP':
           // HOTP: 显示位数、算法、计数器，隐藏周期
+          if (digitsSelect && digitsSelect.value === '5') {
+            digitsSelect.querySelectorAll('option[data-temporary-value][value="5"]').forEach(opt => opt.remove());
+            digitsSelect.value = '6';
+          }
           digitsGroup.style.display = 'block';
           periodGroup.style.display = 'none';
           algorithmGroup.style.display = 'block';
@@ -381,6 +385,10 @@ export function getUICode() {
         case 'TOTP':
         default:
           // TOTP: 显示位数、周期、算法，隐藏计数器
+          if (digitsSelect && digitsSelect.value === '5') {
+            digitsSelect.querySelectorAll('option[data-temporary-value][value="5"]').forEach(opt => opt.remove());
+            digitsSelect.value = '6';
+          }
           digitsGroup.style.display = 'block';
           periodGroup.style.display = 'block';
           algorithmGroup.style.display = 'block';

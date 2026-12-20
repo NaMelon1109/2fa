@@ -14,8 +14,8 @@
  * 未勾选密码/本机保护的旧版导出使用该内置密钥加密
  */
 export const MPO_EMBEDDED_AES_PARAMS = Object.freeze([
-	10, 0, 125, 133, 90, 31, 176, 112, 200, 42, 210, 219, 96, 162, 198, 186, 9, 85, 181, 66, 197, 211, 111, 212, 118, 38, 184,
-	169, 62, 28, 25, 234, 192, 71, 96, 8, 241, 189, 197, 5, 85, 163, 65, 121, 186, 83, 87, 107, 179, 135,
+	10, 0, 125, 133, 90, 31, 176, 112, 200, 42, 210, 219, 96, 162, 198, 186, 9, 85, 181, 66, 197, 211, 111, 212, 118, 38, 184, 169, 62, 28,
+	25, 234, 192, 71, 96, 8, 241, 189, 197, 5, 85, 163, 65, 121, 186, 83, 87, 107, 179, 135,
 ]);
 
 /**
@@ -28,6 +28,9 @@ export function getMpoParserCode() {
 
     const MPO_MAGIC = [0x57, 0x54, 0x41, 0x21]; // "WTA!"
     const MPO_PBKDF2_ITERATIONS = 600000;
+    const MPO_MAX_DEPTH = 32;
+    const MPO_MAX_COLLECTION_LENGTH = 100000;
+    const MPO_MAX_DECOMPRESSED_BYTES = 16 * 1024 * 1024;
 
     const MPO_EMBEDDED_AES = Uint8Array.from(${JSON.stringify(MPO_EMBEDDED_AES_PARAMS)});
 
@@ -76,15 +79,21 @@ export function getMpoParserCode() {
         return value;
       }
 
-      function readArray(length) {
+      function readArray(length, depth) {
+        if (length > MPO_MAX_COLLECTION_LENGTH || offset + length > bytes.length) {
+          throw new Error('MPO 数组长度异常');
+        }
         const result = [];
-        for (let i = 0; i < length; i++) result.push(read());
+        for (let i = 0; i < length; i++) result.push(read(depth + 1));
         return result;
       }
 
-      function readMap(length) {
+      function readMap(length, depth) {
+        if (length > MPO_MAX_COLLECTION_LENGTH || offset + length * 2 > bytes.length) {
+          throw new Error('MPO 映射长度异常');
+        }
         const result = new Map();
-        for (let i = 0; i < length; i++) result.set(read(), read());
+        for (let i = 0; i < length; i++) result.set(read(depth + 1), read(depth + 1));
         return result;
       }
 
@@ -95,13 +104,14 @@ export function getMpoParserCode() {
         return { __ext: { type: type, data: readBinary(length) } };
       }
 
-      function read() {
+      function read(depth = 0) {
+        if (depth > MPO_MAX_DEPTH) throw new Error('MPO 嵌套层级过深');
         ensure(1);
         const code = bytes[offset++];
         if (code <= 0x7f) return code;
         if (code >= 0xe0) return code - 256;
-        if (code >= 0x80 && code <= 0x8f) return readMap(code & 0x0f);
-        if (code >= 0x90 && code <= 0x9f) return readArray(code & 0x0f);
+        if (code >= 0x80 && code <= 0x8f) return readMap(code & 0x0f, depth);
+        if (code >= 0x90 && code <= 0x9f) return readArray(code & 0x0f, depth);
         if (code >= 0xa0 && code <= 0xbf) return readString(code & 0x1f);
 
         switch (code) {
@@ -132,10 +142,10 @@ export function getMpoParserCode() {
           case 0xd9: ensure(1); { const n = bytes[offset]; offset += 1; return readString(n); }
           case 0xda: ensure(2); { const n = view.getUint16(offset); offset += 2; return readString(n); }
           case 0xdb: ensure(4); { const n = view.getUint32(offset); offset += 4; return readString(n); }
-          case 0xdc: ensure(2); { const n = view.getUint16(offset); offset += 2; return readArray(n); }
-          case 0xdd: ensure(4); { const n = view.getUint32(offset); offset += 4; return readArray(n); }
-          case 0xde: ensure(2); { const n = view.getUint16(offset); offset += 2; return readMap(n); }
-          case 0xdf: ensure(4); { const n = view.getUint32(offset); offset += 4; return readMap(n); }
+          case 0xdc: ensure(2); { const n = view.getUint16(offset); offset += 2; return readArray(n, depth); }
+          case 0xdd: ensure(4); { const n = view.getUint32(offset); offset += 4; return readArray(n, depth); }
+          case 0xde: ensure(2); { const n = view.getUint16(offset); offset += 2; return readMap(n, depth); }
+          case 0xdf: ensure(4); { const n = view.getUint32(offset); offset += 4; return readMap(n, depth); }
           default:
             throw new Error('不支持的 MessagePack 类型: 0x' + code.toString(16));
         }
@@ -155,6 +165,9 @@ export function getMpoParserCode() {
     // ========== LZ4 块解压（MessagePack-CSharp Lz4BlockArray 使用原始块） ==========
 
     function mpoLz4DecompressBlock(source, outputLength) {
+      if (!Number.isInteger(outputLength) || outputLength < 0 || outputLength > MPO_MAX_DECOMPRESSED_BYTES) {
+        throw new Error('LZ4 输出长度超出限制');
+      }
       const target = new Uint8Array(outputLength);
       let sourceOffset = 0;
       let targetOffset = 0;
@@ -242,6 +255,16 @@ export function getMpoParserCode() {
         const chunks = value.slice(1).map(mpoAsBytes).filter(Boolean);
         if (!chunks.length || chunks.length !== lengths.length) {
           throw new Error('MPO 压缩块数量不匹配');
+        }
+        let totalLength = 0;
+        for (let i = 0; i < lengths.length; i++) {
+          if (!Number.isInteger(lengths[i]) || lengths[i] < 0 || lengths[i] > MPO_MAX_DECOMPRESSED_BYTES) {
+            throw new Error('MPO 块长度超出限制');
+          }
+          totalLength += lengths[i];
+          if (totalLength > MPO_MAX_DECOMPRESSED_BYTES) {
+            throw new Error('MPO 解压数据超出大小限制');
+          }
         }
         const plain = mpoConcat(chunks.map((chunk, index) => mpoLz4DecompressBlock(chunk, lengths[index])));
         return mpoDecodeMessagePack(plain);
@@ -367,13 +390,8 @@ export function getMpoParserCode() {
         throw new Error('EmbeddedAes 数据长度无效');
       }
 
-      const plaintext = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv }, key, ciphertext));
-      // 去除 PKCS7 填充
-      const padding = plaintext[plaintext.length - 1];
-      if (padding >= 1 && padding <= 16 && padding <= plaintext.length) {
-        return plaintext.subarray(0, plaintext.length - padding);
-      }
-      return plaintext;
+      // Web Crypto 的 AES-CBC 解密已按规范自动校验并去除 PKCS#7 填充，切勿二次截断
+      return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-CBC', iv: iv }, key, ciphertext));
     }
 
     // ========== 数据提取 ==========
@@ -429,16 +447,28 @@ export function getMpoParserCode() {
       if (bytes && bytes.length) return mpoBase32Encode(bytes);
 
       if (typeof secret === 'string' && secret.trim()) {
-        const text = secret.trim();
-        if (/^[A-Z2-7]+=*$/i.test(text)) return text.replace(/=+$/, '').toUpperCase();
-        try {
-          const binary = atob(text);
-          const raw = new Uint8Array(binary.length);
-          for (let i = 0; i < binary.length; i++) raw[i] = binary.charCodeAt(i);
-          return mpoBase32Encode(raw);
-        } catch {
-          return '';
+        const text = secret.trim().replace(/\\s+/g, '');
+        if (/^[A-Z2-7]+$/.test(text)) return text;
+        const standardBase64 = text.replace(/-/g, '+').replace(/_/g, '/');
+        const padRemainder = standardBase64.length % 4;
+        const paddedBase64 = padRemainder === 0
+          ? standardBase64
+          : padRemainder === 1
+            ? ''
+            : standardBase64 + '='.repeat(4 - padRemainder);
+        if (paddedBase64 && /^[A-Za-z0-9+/]+={0,2}$/.test(paddedBase64)) {
+          try {
+            const binary = atob(paddedBase64);
+            if (binary.length >= 5) {
+              const raw = new Uint8Array(binary.length);
+              for (let i = 0; i < binary.length; i++) raw[i] = binary.charCodeAt(i);
+              return mpoBase32Encode(raw);
+            }
+          } catch {
+            // 回退到 Base32 校验
+          }
         }
+        if (/^[A-Z2-7]+=*$/i.test(text)) return text.replace(/=+$/, '').toUpperCase();
       }
 
       return '';
@@ -485,7 +515,10 @@ export function getMpoParserCode() {
 
         const issuer = mpoFindValue(payload, 'Issuer');
         const serial = mpoFindValue(payload, 'Serial');
-        if (!serial && issuer && String(issuer) !== 'Steam') continue;
+        const steamData = mpoFindValue(payload, 'SteamData');
+        const deviceId = mpoFindValue(payload, 'DeviceId');
+        const isSteamEntry = Boolean(serial || steamData || deviceId || String(issuer || '').trim().toLowerCase() === 'steam');
+        if (!isSteamEntry) continue;
 
         const secret = mpoSecretToBase32(secretValue);
         if (!secret) continue;

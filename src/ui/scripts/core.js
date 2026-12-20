@@ -190,10 +190,9 @@ export function getCoreCode() {
     function getServiceLogo(serviceName) {
       if (!serviceName) return null;
 
-      // Keep card icons aligned with smart aggregation. The aggregation module
-      // is emitted into the same browser script and owns the canonical resolver.
-      if (typeof resolveServiceDomain === 'function') {
-        const resolvedDomain = resolveServiceDomain(serviceName);
+      // Share product icons with the extension, including offline cards.
+      if (typeof resolveServiceIconDomain === 'function') {
+        const resolvedDomain = resolveServiceIconDomain(serviceName);
         return resolvedDomain ? \`/api/favicon/\${resolvedDomain}\` : null;
       }
 
@@ -247,11 +246,12 @@ export function getCoreCode() {
       const type = String(item.type || 'TOTP').toUpperCase();
       const period = Number(item.period || 30);
       const algorithm = String(item.algorithm || 'SHA1').toUpperCase().replace('-', '');
-      const digitsOk = type === 'STEAM' ? Number(item.digits) === 5 : [6, 8].includes(Number(item.digits || 6));
-      const usable = ['TOTP', 'HOTP', 'STEAM'].includes(type) && digitsOk &&
-        ['SHA1', 'SHA256', 'SHA512'].includes(algorithm) &&
-        (type === 'HOTP' ? Number.isSafeInteger(item.counter ?? 0) && (item.counter ?? 0) >= 0 :
-          Number.isSafeInteger(period) && period > 0);
+      const usable = type === 'STEAM'
+        ? Number(item.digits || 5) === 5 && algorithm === 'SHA1' && period === 30
+        : ['TOTP', 'HOTP'].includes(type) && [6, 8].includes(Number(item.digits || 6)) &&
+          ['SHA1', 'SHA256', 'SHA512'].includes(algorithm) &&
+          (type === 'HOTP' ? Number.isSafeInteger(item.counter ?? 0) && (item.counter ?? 0) >= 0 :
+            Number.isSafeInteger(period) && period > 0);
       if (usable) ids.add(key);
       return usable;
     }

@@ -184,7 +184,6 @@ function normalizeSecretRecord(value) {
 	const id = normalizeSourceAccountId(value.id);
 	const account = value.account === undefined ? '' : value.account;
 	const type = value.type === undefined ? 'TOTP' : value.type;
-	const digits = value.digits === undefined ? 6 : value.digits;
 	const period = value.period === undefined ? 30 : value.period;
 	const algorithm = value.algorithm === undefined ? 'SHA1' : value.algorithm;
 
@@ -201,6 +200,7 @@ function normalizeSecretRecord(value) {
 
 	let options;
 	const normalizedType = type.toUpperCase();
+	const digits = value.digits === undefined ? (normalizedType === 'STEAM' ? 5 : 6) : value.digits;
 	try {
 		if (normalizedType === 'HOTP') {
 			// HOTP does not use period. Restored accounts may legitimately store 0
@@ -448,10 +448,7 @@ async function generateCodeWithSources(
 			}
 			continue;
 		}
-		if (
-			!isValidCode(code, record.type, record.digits) ||
-			(includeNext && !isValidCode(nextCode, record.type, record.digits))
-		) {
+		if (!isValidCode(code, record.type, record.digits) || (includeNext && !isValidCode(nextCode, record.type, record.digits))) {
 			throw new BridgeError(BRIDGE_ERROR_CODES.INTERNAL_ERROR);
 		}
 

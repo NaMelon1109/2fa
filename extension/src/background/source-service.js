@@ -204,12 +204,7 @@ export async function generateForAccount(flow, account, includeNext = false, onG
 		onGenerationSource,
 	);
 	const receivedAt = Date.now();
-	return validateGeneratedCode(
-		generated,
-		account,
-		{ startedWallTime, receivedAt, elapsedMs: performance.now() - startedAt },
-		includeNext,
-	);
+	return validateGeneratedCode(generated, account, { startedWallTime, receivedAt, elapsedMs: performance.now() - startedAt }, includeNext);
 }
 
 export async function checkInstance() {

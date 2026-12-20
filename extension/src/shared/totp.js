@@ -132,10 +132,7 @@ async function computeBinary(keyBytes, counterBytes, algorithm) {
 	const digest = new Uint8Array(signature);
 	const offset = digest[digest.length - 1] & 0x0f;
 	return (
-		((digest[offset] & 0x7f) << 24) |
-		((digest[offset + 1] & 0xff) << 16) |
-		((digest[offset + 2] & 0xff) << 8) |
-		(digest[offset + 3] & 0xff)
+		((digest[offset] & 0x7f) << 24) | ((digest[offset + 1] & 0xff) << 16) | ((digest[offset + 2] & 0xff) << 8) | (digest[offset + 3] & 0xff)
 	);
 }
 

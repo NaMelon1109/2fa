@@ -130,6 +130,7 @@ export function getImportUICode() {
       document.getElementById('importPreview').style.display = 'none';
       document.getElementById('executeImportBtn').disabled = true;
       importPreviewData = [];
+      if (typeof resetMpoPending === 'function') resetMpoPending();
       resetImportRetryState();
       resetImportProgress();
     }
@@ -152,8 +153,8 @@ export function getImportUICode() {
       if (!file) return;
 
       // 检查文件类型
-      // 支持 .html.txt (Ente Auth 导出格式)
-      const validExtensions = ['.txt', '.csv', '.json', '.html', '.htm', '.2fas', '.xml', '.html.txt', '.authpro', '.encrypt', '.mpo'];
+      // 支持 .html.txt (Ente Auth 导出格式)、.mafile/.mafiles/.mpo (Watt Toolkit / Steam++)
+      const validExtensions = ['.txt', '.csv', '.json', '.html', '.htm', '.2fas', '.xml', '.html.txt', '.authpro', '.encrypt', '.mafile', '.mafiles', '.mpo'];
       const fileName = file.name.toLowerCase();
       const isValidType = validExtensions.some(ext => fileName.endsWith(ext));
 
@@ -322,6 +323,7 @@ export function getImportUICode() {
         resetImportProgress();
         // 清空预览数据
         importPreviewData = [];
+        if (typeof resetMpoPending === 'function') resetMpoPending();
         resetImportRetryState();
       });
     }
@@ -354,6 +356,7 @@ export function getImportUICode() {
         setTranslatedText(executeBtn, 'transferImport');
         // 清空预览数据数组
         importPreviewData = [];
+        if (typeof resetMpoPending === 'function') resetMpoPending();
         resetImportRetryState();
         // 重置文件输入框，确保下次可以选择同一个文件
         const fileInput = document.getElementById('importFileInput');

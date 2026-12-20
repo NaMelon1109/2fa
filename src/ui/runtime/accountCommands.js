@@ -384,11 +384,15 @@ export function createAccountCommands(ports) {
 			const params = new URLSearchParams({
 				secret: record.secret.toUpperCase(),
 				issuer: service,
-				algorithm: record.algorithm || 'SHA1',
-				digits: String(record.digits || 6),
+				algorithm: type === 'STEAM' ? 'SHA1' : record.algorithm || 'SHA1',
+				digits: String(type === 'STEAM' ? 5 : record.digits || 6),
 			});
-			params.set(type === 'HOTP' ? 'counter' : 'period', String(type === 'HOTP' ? (record.counter ?? 0) : record.period || 30));
-			url = 'otpauth://' + (type === 'HOTP' ? 'hotp' : 'totp') + '/' + label + '?' + params;
+			params.set(
+				type === 'HOTP' ? 'counter' : 'period',
+				String(type === 'HOTP' ? (record.counter ?? 0) : type === 'STEAM' ? 30 : record.period || 30),
+			);
+			const scheme = type === 'HOTP' ? 'hotp' : type === 'STEAM' ? 'steam' : 'totp';
+			url = 'otpauth://' + scheme + '/' + label + '?' + params;
 		} else {
 			url = new URL('/otp/' + encodeURIComponent(record.secret.toUpperCase()), ports.origin());
 			if (type === 'STEAM') {
