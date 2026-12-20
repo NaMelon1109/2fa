@@ -18,6 +18,9 @@ concurrency:
 
 jobs:
   release:
+    # Custom tags such as v2.0.1-steam are published manually and must not fail
+    # the release workflow; only stable vX.Y.Z tags are built and published here.
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
