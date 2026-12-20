@@ -3,6 +3,11 @@ main = "src/worker.js"
 compatibility_date = "2024-01-13"
 workers_dev = true
 
+# 自定义域名（部署时自动绑定到当前账户下的 namelon.dpdns.org 区域）
+routes = [
+  { pattern = "namelon.dpdns.org", custom_domain = true }
+]
+
 # KV 命名空间
 # 始终声明 SECRETS_KV，避免 Git 自动构建部署时丢失绑定。
 # 新版 Wrangler 会在首次部署时自动创建或保持已链接的 KV 资源。
@@ -58,7 +63,6 @@ crons = ["0 16 * * *"]
 [vars]
 SW_VERSION = "v1"
 ENVIRONMENT = "production"
-ENCRYPTION_KEY = "kD+ZvNyreBHtQXLYV3PgketxRuo+BaXo1wjLWLb4jJQ="
 
 # ====================================
 # 开发/测试环境配置
@@ -78,4 +82,3 @@ class_name = "SecretsStore"
 [env.development.vars]
 ENVIRONMENT = "development"
 SW_VERSION = "v1"
-ENCRYPTION_KEY = "kD+ZvNyreBHtQXLYV3PgketxRuo+BaXo1wjLWLb4jJQ="

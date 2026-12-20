@@ -504,7 +504,7 @@ export function getMpoParserCode() {
           }
         }
 
-        // 旧版名称常写作 Steam(namelon1109)，只保留账号名
+        // 旧版名称常写作 Steam(账号名)，只保留账号名
         const steamNameMatch = /^Steam\\((.*)\\)$/.exec(account);
         if (steamNameMatch) account = steamNameMatch[1].trim();
 

@@ -311,7 +311,7 @@ describe('import module code generation', () => {
 		expect(entries).toEqual([
 			{
 				serviceName: 'Steam',
-				account: 'namelon',
+				account: 'steamuser',
 				secret: 'K5T3ZQJZQZQZQZQZQZQZQZQZQZQ=',
 				type: 'steam',
 				digits: 5,
@@ -331,11 +331,11 @@ describe('import module code generation', () => {
 			[maFile, second],
 			{ maFiles: [maFile, second] },
 			{ accounts: [maFile, second] },
-			{ 'namelon': maFile, 'alt-account': second },
+			{ 'steamuser': maFile, 'alt-account': second },
 		]) {
 			const entries = api.parseJsonImport(payload);
 			expect(entries).toHaveLength(2);
-			expect(entries.map((entry) => entry.account)).toEqual(['namelon', 'alt-account']);
+			expect(entries.map((entry) => entry.account)).toEqual(['steamuser', 'alt-account']);
 			expect(entries.every((entry) => entry.type === 'steam' && entry.digits === 5)).toBe(true);
 		}
 	});
@@ -346,7 +346,7 @@ describe('import module code generation', () => {
 		const entries = api.parseJsonImport([{ account_name: 'broken' }, maFile, { shared_secret: '' }]);
 
 		expect(entries).toHaveLength(1);
-		expect(entries[0]).toMatchObject({ account: 'namelon', type: 'steam' });
+		expect(entries[0]).toMatchObject({ account: 'steamuser', type: 'steam' });
 	});
 
 	it('preserves account names for LastPass-compatible issuer and name fallbacks', () => {
@@ -519,7 +519,7 @@ async function buildMpoFixture({ compress = false, mode = 1 } = {}) {
                 mpBinary(lz4LiteralBlock(valuePayload)),
         ]);
         const row = mpMap([
-                ['Name', mpBinary(await buildEnvelope(new TextEncoder().encode('namelon'), key, 1, salt, mode))],
+                ['Name', mpBinary(await buildEnvelope(new TextEncoder().encode('steamuser'), key, 1, salt, mode))],
                 ['Value', mpBinary(await buildEnvelope(wrappedValue, key, 2, salt, mode))],
         ]);
         const rows = mpArray([row]);
@@ -557,7 +557,7 @@ async function buildLegacyMpoFixture() {
         ]);
         const row = mpMap([
                 ['Index', mpUint(1)],
-                ['Name', mpBinary(await buildLegacyBlob(new TextEncoder().encode('Steam(namelon1109)')) )],
+                ['Name', mpBinary(await buildLegacyBlob(new TextEncoder().encode('Steam(steamuser)')) )],
                 ['Value', mpBinary(await buildLegacyBlob(valuePayload))],
         ]);
         return { bytes: mpArray([row]), expectedSecret: encodeBase32(secretBytes) };
@@ -573,7 +573,7 @@ describe('Watt Toolkit .mpo backup', () => {
                 expect(entries).toEqual([
                         {
                                 serviceName: 'Steam',
-                                account: 'namelon1109',
+                                account: 'steamuser',
                                 secret: expectedSecret,
                                 type: 'steam',
                                 digits: 5,
@@ -593,7 +593,7 @@ describe('Watt Toolkit .mpo backup', () => {
                 expect(entries).toEqual([
                         {
                                 serviceName: 'Steam',
-                                account: 'namelon',
+                                account: 'steamuser',
                                 secret: expectedSecret,
                                 type: 'steam',
                                 digits: 5,
